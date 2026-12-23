@@ -1,0 +1,7 @@
+services:
+  web:
+    build: .
+    image: dots-and-boxes:latest
+    ports:
+      - "${PORT:-8080}:8080"
+    restart: unless-stopped
