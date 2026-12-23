@@ -1,0 +1,27 @@
+{
+  "name": "dots-and-boxes",
+  "version": "2.0.0",
+  "description": "Dots & Boxes in the browser with a minimax/alpha-beta AI, local and peer-to-peer online play",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npx --yes serve -l 8080 .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "lint": "eslint .",
+    "bench": "node scripts/benchmark.js",
+    "screenshots": "node scripts/screenshots.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@vitest/coverage-v8": "^3.2.7",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "playwright-core": "^1.66.1",
+    "vitest": "^3.2.7"
+  }
+}

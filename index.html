@@ -3,625 +3,81 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dots & Boxes — Online Multiplayer</title>
-    <meta name="description" content="Play Dots and Boxes online with friends! Create a room, share the code, and compete in real-time across devices.">
+    <title>Dots & Boxes: vs Computer, Local & Online</title>
+    <meta name="description" content="Dots and Boxes in the browser: play a minimax AI, a friend on the same device, or online peer-to-peer.">
+    <meta name="theme-color" content="#0a0e1a">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-    <style>
-        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-
-        :root {
-            --bg: #0a0e1a;
-            --surface: #111827;
-            --surface-light: #1e293b;
-            --p1-color: #f472b6;
-            --p1-glow: #ec4899;
-            --p1-bg: rgba(244, 114, 182, 0.12);
-            --p2-color: #38bdf8;
-            --p2-glow: #0ea5e9;
-            --p2-bg: rgba(56, 189, 248, 0.12);
-            --dot-color: #94a3b8;
-            --line-idle: #1e293b;
-            --line-hover: #475569;
-            --text: #e2e8f0;
-            --text-dim: #64748b;
-            --gold: #fbbf24;
-            --green: #34d399;
-            --red: #f87171;
-        }
-
-        body {
-            font-family: 'Outfit', sans-serif;
-            background: var(--bg);
-            color: var(--text);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            overflow-x: hidden;
-            position: relative;
-            padding: 30px 0;
-        }
-
-        body::before, body::after {
-            content: '';
-            position: fixed;
-            border-radius: 50%;
-            filter: blur(120px);
-            opacity: 0.15;
-            z-index: 0;
-            animation: float 12s ease-in-out infinite alternate;
-        }
-        body::before {
-            width: 500px; height: 500px;
-            background: var(--p1-glow);
-            top: -100px; left: -100px;
-        }
-        body::after {
-            width: 400px; height: 400px;
-            background: var(--p2-glow);
-            bottom: -100px; right: -100px;
-            animation-delay: -6s;
-        }
-
-        @keyframes float {
-            0% { transform: translate(0, 0) scale(1); }
-            100% { transform: translate(60px, 40px) scale(1.15); }
-        }
-
-        /* ========= LOBBY ========= */
-        .lobby {
-            position: relative;
-            z-index: 2;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 32px;
-            max-width: 480px;
-            width: 90%;
-        }
-
-        .lobby h1 {
-            font-size: 3rem;
-            font-weight: 800;
-            letter-spacing: -1px;
-            background: linear-gradient(135deg, var(--p1-color), var(--p2-color));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            text-align: center;
-        }
-
-        .lobby-subtitle {
-            color: var(--text-dim);
-            font-size: 1.1rem;
-            text-align: center;
-            margin-top: -16px;
-        }
-
-        .lobby-card {
-            background: var(--surface);
-            border: 1px solid var(--surface-light);
-            border-radius: 24px;
-            padding: 32px;
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        .lobby-card h2 {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--text);
-        }
-
-        .lobby-divider {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            color: var(--text-dim);
-            font-weight: 600;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-        .lobby-divider::before, .lobby-divider::after {
-            content: '';
-            flex: 1;
-            height: 1px;
-            background: var(--surface-light);
-        }
-
-        .input-row {
-            display: flex;
-            gap: 10px;
-        }
-
-        .input-row input {
-            flex: 1;
-            font-family: 'Outfit', sans-serif;
-            font-size: 1.1rem;
-            font-weight: 700;
-            padding: 12px 18px;
-            border-radius: 12px;
-            border: 2px solid var(--surface-light);
-            background: var(--bg);
-            color: var(--text);
-            outline: none;
-            text-align: center;
-            letter-spacing: 4px;
-            text-transform: uppercase;
-            transition: border-color 0.2s;
-        }
-        .input-row input:focus { border-color: var(--p2-color); }
-        .input-row input::placeholder {
-            color: var(--text-dim);
-            letter-spacing: 1px;
-            text-transform: none;
-            font-weight: 400;
-        }
-
-        .lobby-grid-row {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .lobby-grid-row label {
-            color: var(--text-dim);
-            font-weight: 600;
-            font-size: 0.9rem;
-        }
-
-        .room-code-display {
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-            padding: 20px;
-            border-radius: 16px;
-            background: var(--bg);
-            border: 2px dashed var(--surface-light);
-        }
-
-        .room-code-display.show { display: flex; }
-
-        .room-code-label {
-            font-size: 0.85rem;
-            color: var(--text-dim);
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            font-weight: 600;
-        }
-
-        .room-code-value {
-            font-size: 2.2rem;
-            font-weight: 800;
-            letter-spacing: 8px;
-            background: linear-gradient(135deg, var(--p1-color), var(--p2-color));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .room-code-hint {
-            font-size: 0.85rem;
-            color: var(--text-dim);
-        }
-
-        .copy-btn {
-            font-family: 'Outfit', sans-serif;
-            font-size: 0.8rem;
-            font-weight: 600;
-            padding: 6px 16px;
-            border-radius: 8px;
-            border: 1px solid var(--surface-light);
-            background: var(--surface-light);
-            color: var(--text);
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .copy-btn:hover { background: #334155; }
-
-        .status-msg {
-            font-size: 0.9rem;
-            font-weight: 600;
-            text-align: center;
-            padding: 8px;
-            border-radius: 8px;
-            display: none;
-        }
-        .status-msg.show { display: block; }
-        .status-msg.waiting {
-            color: var(--gold);
-            background: rgba(251, 191, 36, 0.08);
-        }
-        .status-msg.connected {
-            color: var(--green);
-            background: rgba(52, 211, 153, 0.08);
-        }
-        .status-msg.error {
-            color: var(--red);
-            background: rgba(248, 113, 113, 0.08);
-        }
-
-        /* Spinner */
-        .spinner {
-            display: inline-block;
-            width: 14px; height: 14px;
-            border: 2px solid transparent;
-            border-top-color: currentColor;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            vertical-align: middle;
-            margin-right: 6px;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        /* ========= GAME AREA ========= */
-        .game-container {
-            position: relative;
-            z-index: 1;
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            gap: 24px;
-        }
-
-        .game-container.show { display: flex; }
-
-        .game-header {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-
-        .game-header h1 {
-            font-size: 2rem;
-            font-weight: 800;
-            letter-spacing: -1px;
-            background: linear-gradient(135deg, var(--p1-color), var(--p2-color));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .connection-badge {
-            font-size: 0.75rem;
-            font-weight: 700;
-            padding: 4px 12px;
-            border-radius: 100px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        .connection-badge.online {
-            background: rgba(52, 211, 153, 0.12);
-            color: var(--green);
-        }
-        .connection-badge.local {
-            background: rgba(148, 163, 184, 0.12);
-            color: var(--text-dim);
-        }
-
-        .you-are {
-            font-size: 0.9rem;
-            font-weight: 600;
-            padding: 6px 16px;
-            border-radius: 100px;
-            background: var(--surface);
-        }
-        .you-are.you-p1 { color: var(--p1-color); }
-        .you-are.you-p2 { color: var(--p2-color); }
-
-        .scoreboard {
-            display: flex;
-            gap: 20px;
-            align-items: center;
-        }
-
-        .player-card {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            padding: 14px 28px;
-            border-radius: 16px;
-            background: var(--surface);
-            border: 2px solid transparent;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            min-width: 140px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .player-card::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            border-radius: 14px;
-            opacity: 0;
-            transition: opacity 0.4s;
-        }
-
-        .player-card.active { transform: scale(1.05); }
-
-        .player-card.p1.active {
-            border-color: var(--p1-color);
-            box-shadow: 0 0 30px rgba(236, 72, 153, 0.25);
-        }
-        .player-card.p1.active::before { background: var(--p1-bg); opacity: 1; }
-
-        .player-card.p2.active {
-            border-color: var(--p2-color);
-            box-shadow: 0 0 30px rgba(14, 165, 233, 0.25);
-        }
-        .player-card.p2.active::before { background: var(--p2-bg); opacity: 1; }
-
-        .player-name {
-            font-size: 0.85rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            position: relative;
-            z-index: 1;
-        }
-
-        .p1 .player-name { color: var(--p1-color); }
-        .p2 .player-name { color: var(--p2-color); }
-
-        .player-score {
-            font-size: 2.2rem;
-            font-weight: 800;
-            position: relative;
-            z-index: 1;
-        }
-
-        .vs {
-            font-size: 1rem;
-            font-weight: 700;
-            color: var(--text-dim);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-
-        .turn-indicator {
-            font-size: 1rem;
-            font-weight: 600;
-            padding: 8px 20px;
-            border-radius: 100px;
-            background: var(--surface);
-            transition: all 0.3s;
-        }
-
-        .turn-indicator.p1-turn {
-            color: var(--p1-color);
-            box-shadow: 0 0 15px rgba(236, 72, 153, 0.15);
-        }
-        .turn-indicator.p2-turn {
-            color: var(--p2-color);
-            box-shadow: 0 0 15px rgba(14, 165, 233, 0.15);
-        }
-
-        .board-wrapper {
-            background: var(--surface);
-            border-radius: 24px;
-            padding: 32px;
-            box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4);
-            border: 1px solid var(--surface-light);
-        }
-
-        .board { position: relative; }
-
-        .dot {
-            width: 16px; height: 16px;
-            background: var(--dot-color);
-            border-radius: 50%;
-            position: absolute;
-            transform: translate(-50%, -50%);
-            z-index: 10;
-            box-shadow: 0 0 8px rgba(148, 163, 184, 0.3);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        .dot:hover {
-            transform: translate(-50%, -50%) scale(1.3);
-            box-shadow: 0 0 14px rgba(148, 163, 184, 0.6);
-        }
-
-        .line {
-            position: absolute;
-            cursor: pointer;
-            z-index: 5;
-            transition: all 0.2s;
-            border-radius: 4px;
-        }
-        .line-h { height: 8px; transform: translateY(-50%); }
-        .line-v { width: 8px; transform: translateX(-50%); }
-        .line:not(.placed) { background: var(--line-idle); }
-        .line:not(.placed):hover { background: var(--line-hover); transform: translateY(-50%) scaleY(1.5); }
-        .line-v:not(.placed):hover { transform: translateX(-50%) scaleX(1.5); }
-        .line.placed { cursor: default; }
-        .line.placed.p1 { background: var(--p1-color); box-shadow: 0 0 12px rgba(236, 72, 153, 0.5); }
-        .line.placed.p2 { background: var(--p2-color); box-shadow: 0 0 12px rgba(14, 165, 233, 0.5); }
-        .line.disabled { pointer-events: none; }
-
-        .box {
-            position: absolute;
-            border-radius: 8px;
-            z-index: 1;
-            opacity: 0;
-            transition: opacity 0.5s, transform 0.5s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-            font-weight: 800;
-        }
-        .box.claimed { opacity: 1; animation: boxPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
-        .box.p1 { background: var(--p1-bg); border: 1px solid rgba(244, 114, 182, 0.2); color: var(--p1-color); }
-        .box.p2 { background: var(--p2-bg); border: 1px solid rgba(56, 189, 248, 0.2); color: var(--p2-color); }
-        @keyframes boxPop {
-            0% { transform: scale(0.5); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-
-        .controls { display: flex; gap: 12px; align-items: center; }
-
-        .btn {
-            font-family: 'Outfit', sans-serif;
-            font-size: 0.9rem;
-            font-weight: 600;
-            padding: 10px 24px;
-            border-radius: 12px;
-            border: none;
-            cursor: pointer;
-            transition: all 0.25s;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
-        .btn-primary {
-            background: linear-gradient(135deg, var(--p1-glow), var(--p2-glow));
-            color: white;
-            box-shadow: 0 4px 20px rgba(236, 72, 153, 0.3);
-        }
-        .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(236, 72, 153, 0.45); }
-        .btn-secondary { background: var(--surface-light); color: var(--text); }
-        .btn-secondary:hover:not(:disabled) { background: #334155; transform: translateY(-2px); }
-
-        .btn-p1 { background: linear-gradient(135deg, var(--p1-glow), #f97316); color: white; }
-        .btn-p2 { background: linear-gradient(135deg, var(--p2-glow), #a78bfa); color: white; }
-
-        select {
-            font-family: 'Outfit', sans-serif;
-            font-size: 0.9rem;
-            font-weight: 600;
-            padding: 10px 16px;
-            border-radius: 12px;
-            border: 2px solid var(--surface-light);
-            background: var(--surface);
-            color: var(--text);
-            cursor: pointer;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        select:hover { border-color: var(--text-dim); }
-        select:focus { border-color: var(--p2-color); }
-
-        .overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(10, 14, 26, 0.92);
-            backdrop-filter: blur(12px);
-            z-index: 100;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            flex-direction: column;
-            gap: 24px;
-            animation: fadeIn 0.4s;
-        }
-        .overlay.show { display: flex; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-        .winner-text { font-size: 3rem; font-weight: 800; text-align: center; }
-        .winner-text.p1-win {
-            background: linear-gradient(135deg, var(--p1-color), #fb923c);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-        }
-        .winner-text.p2-win {
-            background: linear-gradient(135deg, var(--p2-color), #a78bfa);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-        }
-        .winner-text.draw {
-            background: linear-gradient(135deg, var(--gold), #f97316);
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-        }
-        .winner-score { font-size: 1.3rem; color: var(--text-dim); font-weight: 600; }
-
-        .confetti-piece {
-            position: fixed;
-            width: 10px; height: 10px;
-            z-index: 101;
-            border-radius: 2px;
-            animation: confettiFall linear forwards;
-            pointer-events: none;
-        }
-        @keyframes confettiFall {
-            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
-            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
-        }
-
-        .disconnected-banner {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; right: 0;
-            padding: 10px;
-            text-align: center;
-            background: rgba(248, 113, 113, 0.15);
-            color: var(--red);
-            font-weight: 600;
-            font-size: 0.9rem;
-            z-index: 200;
-            backdrop-filter: blur(8px);
-        }
-        .disconnected-banner.show { display: block; }
-
-        @media (max-width: 600px) {
-            .lobby h1 { font-size: 2rem; }
-            .game-header h1 { font-size: 1.5rem; }
-            .board-wrapper { padding: 18px; }
-            .player-card { min-width: 100px; padding: 10px 18px; }
-            .player-score { font-size: 1.8rem; }
-            .room-code-value { font-size: 1.6rem; letter-spacing: 5px; }
-        }
-    </style>
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- PeerJS is only needed for online play; the rest of the game works without it. -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+    <script type="module" src="src/main.js"></script>
 </head>
 <body>
 
     <!-- ===== LOBBY ===== -->
-    <div class="lobby" id="lobby">
+    <main class="lobby" id="lobby">
         <h1>Dots & Boxes</h1>
-        <p class="lobby-subtitle">Play online with a friend or locally on one device</p>
+        <p class="lobby-subtitle">Play the computer, a friend on this device, or a friend online</p>
 
-        <div class="lobby-card">
-            <h2>🌐 Play Online</h2>
+        <div class="lobby-grid-row">
+            <label for="grid-size">Grid size:</label>
+            <select id="grid-size">
+                <option value="3">3 × 3 dots</option>
+                <option value="4">4 × 4 dots</option>
+                <option value="5" selected>5 × 5 dots</option>
+                <option value="6">6 × 6 dots</option>
+            </select>
+        </div>
+
+        <section class="lobby-card">
+            <h2>🤖 Play vs Computer</h2>
             <div class="lobby-grid-row">
-                <label for="grid-size-lobby">Grid Size:</label>
-                <select id="grid-size-lobby">
-                    <option value="3">3 × 3</option>
-                    <option value="4">4 × 4</option>
-                    <option value="5" selected>5 × 5</option>
-                    <option value="6">6 × 6</option>
+                <label for="difficulty">Difficulty:</label>
+                <select id="difficulty">
+                    <option value="easy">Easy: greedy</option>
+                    <option value="medium" selected>Medium: safe greedy</option>
+                    <option value="hard">Hard: minimax + alpha-beta</option>
                 </select>
             </div>
-            <button class="btn btn-p1" id="btn-create-room" onclick="createRoom()">🎮 Create Room</button>
+            <div class="lobby-grid-row">
+                <label for="first-player">You play:</label>
+                <select id="first-player">
+                    <option value="1" selected>First</option>
+                    <option value="2">Second</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" id="btn-ai">Start Game</button>
+        </section>
+
+        <section class="lobby-card">
+            <h2>🏠 Play Locally</h2>
+            <p class="card-hint">Two players, one device. Take turns on the same screen.</p>
+            <button class="btn btn-secondary" id="btn-local">Start Local Game</button>
+        </section>
+
+        <section class="lobby-card">
+            <h2>🌐 Play Online</h2>
+            <button class="btn btn-p1" id="btn-create-room">🎮 Create Room</button>
 
             <div class="room-code-display" id="room-code-display">
                 <span class="room-code-label">Share this code with your friend</span>
                 <span class="room-code-value" id="room-code-value"></span>
-                <button class="copy-btn" id="copy-btn" onclick="copyRoomCode()">📋 Copy Code</button>
+                <button class="copy-btn" id="copy-btn">📋 Copy Code</button>
                 <span class="room-code-hint">Waiting for Player 2 to join...</span>
             </div>
 
             <div class="lobby-divider">or join a room</div>
 
             <div class="input-row">
-                <input type="text" id="join-code-input" placeholder="Enter room code" maxlength="6" autocomplete="off" spellcheck="false">
-                <button class="btn btn-p2" id="btn-join-room" onclick="joinRoom()">Join</button>
+                <input type="text" id="join-code-input" placeholder="Enter room code" maxlength="6" autocomplete="off" spellcheck="false" aria-label="Room code">
+                <button class="btn btn-p2" id="btn-join-room">Join</button>
             </div>
 
-            <div class="status-msg" id="status-msg"></div>
-        </div>
-
-        <div class="lobby-card">
-            <h2>🏠 Play Locally</h2>
-            <p style="color: var(--text-dim); font-size: 0.9rem;">Two players, one device — take turns on the same screen.</p>
-            <button class="btn btn-secondary" onclick="startLocalGame()">Start Local Game</button>
-        </div>
-    </div>
+            <div class="status-msg" id="status-msg" role="status"></div>
+        </section>
+    </main>
 
     <!-- ===== GAME ===== -->
     <div class="game-container" id="game-container">
@@ -630,523 +86,44 @@
             <span class="connection-badge" id="connection-badge">Local</span>
         </div>
 
-        <div class="you-are" id="you-are" style="display: none;"></div>
+        <div class="you-are" id="you-are" hidden></div>
 
         <div class="scoreboard">
             <div class="player-card p1 active" id="card-p1">
-                <span class="player-name">Player 1</span>
+                <span class="player-name" id="name-p1">Player 1</span>
                 <span class="player-score" id="score-p1">0</span>
             </div>
             <span class="vs">VS</span>
             <div class="player-card p2" id="card-p2">
-                <span class="player-name">Player 2</span>
+                <span class="player-name" id="name-p2">Player 2</span>
                 <span class="player-score" id="score-p2">0</span>
             </div>
         </div>
 
-        <div class="turn-indicator p1-turn" id="turn-indicator">🎯 Player 1's Turn</div>
+        <div class="turn-indicator p1-turn" id="turn-indicator" aria-live="polite">🎯 Player 1's Turn</div>
 
-        <div class="board-wrapper">
-            <div class="board" id="board"></div>
+        <div class="board-wrapper" id="board-wrapper">
+            <div class="board" id="board" role="grid" aria-label="Game board"></div>
         </div>
 
         <div class="controls">
-            <button class="btn btn-secondary" onclick="leaveGame()">← Leave</button>
-            <button class="btn btn-secondary" id="btn-undo" onclick="undoMove()">Undo</button>
+            <button class="btn btn-secondary" id="btn-leave">← Leave</button>
+            <button class="btn btn-secondary" id="btn-undo">Undo</button>
+            <button class="btn btn-secondary" id="btn-restart">Restart</button>
         </div>
     </div>
 
     <!-- ===== WINNER OVERLAY ===== -->
-    <div class="overlay" id="overlay">
+    <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="winner-text">
         <div class="winner-text" id="winner-text"></div>
         <div class="winner-score" id="winner-score"></div>
-        <button class="btn btn-primary" onclick="closeOverlayAndLeave()">Back to Lobby</button>
+        <div class="controls">
+            <button class="btn btn-primary" id="btn-play-again">Play Again</button>
+            <button class="btn btn-secondary" id="btn-back">Back to Lobby</button>
+        </div>
     </div>
 
     <!-- ===== DISCONNECTED BANNER ===== -->
-    <div class="disconnected-banner" id="disconnected-banner">⚠️ Opponent disconnected</div>
-
-    <script>
-        // ========== CONSTANTS ==========
-        const GAP = 60;
-        const DOT_R = 8;
-
-        // ========== GAME STATE ==========
-        let gridSize = 5;
-        let currentPlayer = 1;
-        let scores = [0, 0];
-        let hLines = [];
-        let vLines = [];
-        let boxes = [];
-        let history = [];
-
-        // ========== MULTIPLAYER STATE ==========
-        let gameMode = 'local';    // 'local' | 'online'
-        let myPlayerNum = 0;       // 1 or 2 (in online mode)
-        let peer = null;
-        let conn = null;
-        let roomId = '';
-
-        // ========== DOM ==========
-        const lobbyEl = document.getElementById('lobby');
-        const gameEl = document.getElementById('game-container');
-        const board = document.getElementById('board');
-        const scoreP1 = document.getElementById('score-p1');
-        const scoreP2 = document.getElementById('score-p2');
-        const cardP1 = document.getElementById('card-p1');
-        const cardP2 = document.getElementById('card-p2');
-        const turnIndicator = document.getElementById('turn-indicator');
-        const overlay = document.getElementById('overlay');
-        const winnerText = document.getElementById('winner-text');
-        const winnerScore = document.getElementById('winner-score');
-        const statusMsg = document.getElementById('status-msg');
-        const roomCodeDisplay = document.getElementById('room-code-display');
-        const roomCodeValue = document.getElementById('room-code-value');
-        const connectionBadge = document.getElementById('connection-badge');
-        const youAreEl = document.getElementById('you-are');
-        const disconnectedBanner = document.getElementById('disconnected-banner');
-
-        // ========== ROOM CODE UTILS ==========
-        function generateRoomCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = '';
-            for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
-            return code;
-        }
-
-        function setStatus(msg, type) {
-            statusMsg.textContent = msg;
-            statusMsg.className = 'status-msg show ' + type;
-        }
-
-        function clearStatus() {
-            statusMsg.className = 'status-msg';
-        }
-
-        // ========== CREATE ROOM (Player 1 = Host) ==========
-        function createRoom() {
-            roomId = generateRoomCode();
-            gameMode = 'online';
-            myPlayerNum = 1;
-            gridSize = parseInt(document.getElementById('grid-size-lobby').value);
-
-            document.getElementById('btn-create-room').disabled = true;
-            document.getElementById('btn-join-room').disabled = true;
-            setStatus('⏳ Setting up room...', 'waiting');
-
-            // Create peer with room ID as the peer ID
-            const peerId = 'dotsboxes-' + roomId.toLowerCase();
-            peer = new Peer(peerId);
-
-            peer.on('open', () => {
-                roomCodeValue.textContent = roomId;
-                roomCodeDisplay.classList.add('show');
-                setStatus('✅ Room created! Waiting for opponent...', 'waiting');
-            });
-
-            peer.on('connection', (connection) => {
-                conn = connection;
-                setupConnection();
-                // Send game config to Player 2
-                conn.on('open', () => {
-                    conn.send({ type: 'config', gridSize: gridSize });
-                    setTimeout(() => startOnlineGame(), 300);
-                });
-            });
-
-            peer.on('error', (err) => {
-                console.error('PeerJS error:', err);
-                if (err.type === 'unavailable-id') {
-                    setStatus('❌ Room code taken, try again', 'error');
-                } else {
-                    setStatus('❌ Connection error: ' + err.type, 'error');
-                }
-                document.getElementById('btn-create-room').disabled = false;
-                document.getElementById('btn-join-room').disabled = false;
-            });
-        }
-
-        // ========== JOIN ROOM (Player 2) ==========
-        function joinRoom() {
-            const code = document.getElementById('join-code-input').value.trim().toUpperCase();
-            if (code.length < 3) {
-                setStatus('❌ Enter a valid room code', 'error');
-                return;
-            }
-
-            gameMode = 'online';
-            myPlayerNum = 2;
-            roomId = code;
-
-            document.getElementById('btn-create-room').disabled = true;
-            document.getElementById('btn-join-room').disabled = true;
-            setStatus('⏳ Connecting...', 'waiting');
-
-            peer = new Peer();
-
-            peer.on('open', () => {
-                const peerId = 'dotsboxes-' + code.toLowerCase();
-                conn = peer.connect(peerId, { reliable: true });
-
-                conn.on('open', () => {
-                    setupConnection();
-                    setStatus('✅ Connected!', 'connected');
-                });
-
-                conn.on('error', (err) => {
-                    setStatus('❌ Could not connect: ' + err, 'error');
-                    document.getElementById('btn-create-room').disabled = false;
-                    document.getElementById('btn-join-room').disabled = false;
-                });
-            });
-
-            peer.on('error', (err) => {
-                console.error('PeerJS error:', err);
-                if (err.type === 'peer-unavailable') {
-                    setStatus('❌ Room not found. Check the code.', 'error');
-                } else {
-                    setStatus('❌ Connection error: ' + err.type, 'error');
-                }
-                document.getElementById('btn-create-room').disabled = false;
-                document.getElementById('btn-join-room').disabled = false;
-            });
-        }
-
-        // ========== P2P CONNECTION HANDLER ==========
-        function setupConnection() {
-            conn.on('data', (data) => {
-                if (data.type === 'config') {
-                    gridSize = data.gridSize;
-                    startOnlineGame();
-                } else if (data.type === 'move') {
-                    // Opponent made a move — apply it
-                    applyMove(data.lineType, data.row, data.col, false);
-                } else if (data.type === 'rematch') {
-                    initGame();
-                }
-            });
-
-            conn.on('close', () => {
-                disconnectedBanner.classList.add('show');
-            });
-        }
-
-        // ========== COPY ROOM CODE ==========
-        function copyRoomCode() {
-            navigator.clipboard.writeText(roomId).then(() => {
-                const btn = document.getElementById('copy-btn');
-                btn.textContent = '✅ Copied!';
-                setTimeout(() => btn.textContent = '📋 Copy Code', 2000);
-            });
-        }
-
-        // ========== START GAME ==========
-        function startOnlineGame() {
-            lobbyEl.style.display = 'none';
-            gameEl.classList.add('show');
-            connectionBadge.textContent = 'Online';
-            connectionBadge.className = 'connection-badge online';
-            youAreEl.style.display = '';
-            youAreEl.textContent = myPlayerNum === 1 ? '🩷 You are Player 1' : '💙 You are Player 2';
-            youAreEl.className = 'you-are ' + (myPlayerNum === 1 ? 'you-p1' : 'you-p2');
-            document.getElementById('btn-undo').style.display = 'none';
-            initGame();
-        }
-
-        function startLocalGame() {
-            gameMode = 'local';
-            myPlayerNum = 0;
-            gridSize = parseInt(document.getElementById('grid-size-lobby').value);
-            lobbyEl.style.display = 'none';
-            gameEl.classList.add('show');
-            connectionBadge.textContent = 'Local';
-            connectionBadge.className = 'connection-badge local';
-            youAreEl.style.display = 'none';
-            document.getElementById('btn-undo').style.display = '';
-            initGame();
-        }
-
-        function leaveGame() {
-            if (conn) { conn.close(); conn = null; }
-            if (peer) { peer.destroy(); peer = null; }
-            gameEl.classList.remove('show');
-            lobbyEl.style.display = '';
-            disconnectedBanner.classList.remove('show');
-            closeOverlay();
-            clearStatus();
-            roomCodeDisplay.classList.remove('show');
-            document.getElementById('btn-create-room').disabled = false;
-            document.getElementById('btn-join-room').disabled = false;
-        }
-
-        function closeOverlayAndLeave() {
-            closeOverlay();
-            leaveGame();
-        }
-
-        // ========== GAME LOGIC ==========
-        function initGame() {
-            const n = gridSize;
-            const b = n - 1;
-            currentPlayer = 1;
-            scores = [0, 0];
-            history = [];
-            hLines = Array.from({ length: n }, () => Array(b).fill(0));
-            vLines = Array.from({ length: b }, () => Array(n).fill(0));
-            boxes = Array.from({ length: b }, () => Array(b).fill(0));
-            renderBoard();
-            updateUI();
-        }
-
-        function renderBoard() {
-            board.innerHTML = '';
-            const n = gridSize;
-            const b = n - 1;
-            const totalW = (n - 1) * GAP;
-            const totalH = (n - 1) * GAP;
-            board.style.width = totalW + 'px';
-            board.style.height = totalH + 'px';
-            board.style.position = 'relative';
-
-            const canClick = isMyTurn();
-
-            // Draw boxes
-            for (let r = 0; r < b; r++) {
-                for (let c = 0; c < b; c++) {
-                    const boxEl = document.createElement('div');
-                    boxEl.className = 'box';
-                    boxEl.id = `box-${r}-${c}`;
-                    boxEl.style.left = (c * GAP + 2) + 'px';
-                    boxEl.style.top = (r * GAP + 2) + 'px';
-                    boxEl.style.width = (GAP - 4) + 'px';
-                    boxEl.style.height = (GAP - 4) + 'px';
-                    if (boxes[r][c] > 0) {
-                        boxEl.classList.add('claimed', boxes[r][c] === 1 ? 'p1' : 'p2');
-                        boxEl.textContent = boxes[r][c] === 1 ? 'P1' : 'P2';
-                    }
-                    board.appendChild(boxEl);
-                }
-            }
-
-            // Draw horizontal lines
-            for (let r = 0; r < n; r++) {
-                for (let c = 0; c < b; c++) {
-                    const line = document.createElement('div');
-                    line.className = 'line line-h';
-                    line.style.left = (c * GAP + DOT_R) + 'px';
-                    line.style.top = (r * GAP) + 'px';
-                    line.style.width = (GAP - DOT_R * 2) + 'px';
-                    if (hLines[r][c] > 0) {
-                        line.classList.add('placed', hLines[r][c] === 1 ? 'p1' : 'p2');
-                    } else if (canClick) {
-                        line.addEventListener('click', () => applyMove('h', r, c, true));
-                    } else {
-                        line.classList.add('disabled');
-                    }
-                    board.appendChild(line);
-                }
-            }
-
-            // Draw vertical lines
-            for (let r = 0; r < b; r++) {
-                for (let c = 0; c < n; c++) {
-                    const line = document.createElement('div');
-                    line.className = 'line line-v';
-                    line.style.left = (c * GAP) + 'px';
-                    line.style.top = (r * GAP + DOT_R) + 'px';
-                    line.style.height = (GAP - DOT_R * 2) + 'px';
-                    if (vLines[r][c] > 0) {
-                        line.classList.add('placed', vLines[r][c] === 1 ? 'p1' : 'p2');
-                    } else if (canClick) {
-                        line.addEventListener('click', () => applyMove('v', r, c, true));
-                    } else {
-                        line.classList.add('disabled');
-                    }
-                    board.appendChild(line);
-                }
-            }
-
-            // Draw dots
-            for (let r = 0; r < n; r++) {
-                for (let c = 0; c < n; c++) {
-                    const dot = document.createElement('div');
-                    dot.className = 'dot';
-                    dot.style.left = (c * GAP) + 'px';
-                    dot.style.top = (r * GAP) + 'px';
-                    board.appendChild(dot);
-                }
-            }
-        }
-
-        function isMyTurn() {
-            if (gameMode === 'local') return true;
-            return currentPlayer === myPlayerNum;
-        }
-
-        function applyMove(type, row, col, isLocal) {
-            const b = gridSize - 1;
-
-            // Save state for undo (local mode only)
-            if (gameMode === 'local') {
-                history.push({
-                    type, row, col,
-                    player: currentPlayer,
-                    scoresBefore: [...scores],
-                    boxesClaimed: []
-                });
-            }
-
-            // Place the line
-            if (type === 'h') {
-                hLines[row][col] = currentPlayer;
-            } else {
-                vLines[row][col] = currentPlayer;
-            }
-
-            // If this is a local action in online mode, send to peer
-            if (isLocal && gameMode === 'online' && conn) {
-                conn.send({ type: 'move', lineType: type, row: row, col: col });
-            }
-
-            // Check boxes
-            let boxesMade = 0;
-            const lastEntry = gameMode === 'local' ? history[history.length - 1] : null;
-
-            if (type === 'h') {
-                if (row > 0 && isBoxComplete(row - 1, col)) {
-                    boxes[row - 1][col] = currentPlayer;
-                    if (lastEntry) lastEntry.boxesClaimed.push([row - 1, col]);
-                    boxesMade++;
-                }
-                if (row < b && isBoxComplete(row, col)) {
-                    boxes[row][col] = currentPlayer;
-                    if (lastEntry) lastEntry.boxesClaimed.push([row, col]);
-                    boxesMade++;
-                }
-            } else {
-                if (col > 0 && isBoxComplete(row, col - 1)) {
-                    boxes[row][col - 1] = currentPlayer;
-                    if (lastEntry) lastEntry.boxesClaimed.push([row, col - 1]);
-                    boxesMade++;
-                }
-                if (col < b && isBoxComplete(row, col)) {
-                    boxes[row][col] = currentPlayer;
-                    if (lastEntry) lastEntry.boxesClaimed.push([row, col]);
-                    boxesMade++;
-                }
-            }
-
-            scores[currentPlayer - 1] += boxesMade;
-
-            if (boxesMade === 0) {
-                currentPlayer = currentPlayer === 1 ? 2 : 1;
-            }
-
-            renderBoard();
-            updateUI();
-
-            if (isGameOver()) {
-                setTimeout(showWinner, 500);
-            }
-        }
-
-        function isBoxComplete(row, col) {
-            return (
-                hLines[row][col] > 0 &&
-                hLines[row + 1][col] > 0 &&
-                vLines[row][col] > 0 &&
-                vLines[row][col + 1] > 0
-            );
-        }
-
-        function isGameOver() {
-            const b = gridSize - 1;
-            for (let r = 0; r < b; r++)
-                for (let c = 0; c < b; c++)
-                    if (boxes[r][c] === 0) return false;
-            return true;
-        }
-
-        function updateUI() {
-            scoreP1.textContent = scores[0];
-            scoreP2.textContent = scores[1];
-            cardP1.classList.toggle('active', currentPlayer === 1);
-            cardP2.classList.toggle('active', currentPlayer === 2);
-            turnIndicator.className = 'turn-indicator ' + (currentPlayer === 1 ? 'p1-turn' : 'p2-turn');
-
-            if (gameMode === 'online') {
-                if (isMyTurn()) {
-                    turnIndicator.textContent = '🎯 Your Turn!';
-                } else {
-                    turnIndicator.textContent = '⏳ Opponent\'s Turn...';
-                }
-            } else {
-                turnIndicator.textContent = currentPlayer === 1 ? '🎯 Player 1\'s Turn' : '🎯 Player 2\'s Turn';
-            }
-        }
-
-        function undoMove() {
-            if (gameMode !== 'local' || history.length === 0) return;
-            const last = history.pop();
-            if (last.type === 'h') { hLines[last.row][last.col] = 0; }
-            else { vLines[last.row][last.col] = 0; }
-            for (const [r, c] of last.boxesClaimed) { boxes[r][c] = 0; }
-            scores = last.scoresBefore;
-            currentPlayer = last.player;
-            renderBoard();
-            updateUI();
-        }
-
-        function showWinner() {
-            let cls, text;
-            if (gameMode === 'online') {
-                const myScore = scores[myPlayerNum - 1];
-                const oppScore = scores[myPlayerNum === 1 ? 1 : 0];
-                if (myScore > oppScore) {
-                    cls = myPlayerNum === 1 ? 'p1-win' : 'p2-win';
-                    text = '🏆 You Win!';
-                } else if (oppScore > myScore) {
-                    cls = myPlayerNum === 1 ? 'p2-win' : 'p1-win';
-                    text = '😔 You Lose!';
-                } else {
-                    cls = 'draw';
-                    text = "🤝 It's a Draw!";
-                }
-            } else {
-                if (scores[0] > scores[1]) { cls = 'p1-win'; text = '🏆 Player 1 Wins!'; }
-                else if (scores[1] > scores[0]) { cls = 'p2-win'; text = '🏆 Player 2 Wins!'; }
-                else { cls = 'draw'; text = "🤝 It's a Draw!"; }
-            }
-            winnerText.className = 'winner-text ' + cls;
-            winnerText.textContent = text;
-            winnerScore.textContent = `Final Score: ${scores[0]} – ${scores[1]}`;
-            overlay.classList.add('show');
-            spawnConfetti();
-        }
-
-        function closeOverlay() { overlay.classList.remove('show'); }
-
-        function spawnConfetti() {
-            const colors = ['#f472b6', '#38bdf8', '#fbbf24', '#a78bfa', '#34d399', '#fb923c'];
-            for (let i = 0; i < 80; i++) {
-                const el = document.createElement('div');
-                el.className = 'confetti-piece';
-                el.style.left = Math.random() * 100 + 'vw';
-                el.style.background = colors[Math.floor(Math.random() * colors.length)];
-                el.style.animationDuration = (Math.random() * 2 + 2) + 's';
-                el.style.animationDelay = (Math.random() * 1.5) + 's';
-                el.style.width = (Math.random() * 8 + 6) + 'px';
-                el.style.height = (Math.random() * 8 + 6) + 'px';
-                el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
-                document.body.appendChild(el);
-                setTimeout(() => el.remove(), 5000);
-            }
-        }
-
-        // Allow Enter key to join
-        document.getElementById('join-code-input').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') joinRoom();
-        });
-    </script>
+    <div class="disconnected-banner" id="disconnected-banner" role="alert">⚠️ Opponent disconnected</div>
 </body>
 </html>
